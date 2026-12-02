@@ -1,0 +1,41 @@
+-- BTEC AI — cover composite (parent, owner) foreign keys with matching indexes
+-- (used by cascades and joins); replace the single-column indexes they make redundant.
+drop index if exists public.assessment_criteria_source_idx;
+drop index if exists public.assessment_events_result_idx;
+drop index if exists public.assignments_brief_idx;
+drop index if exists public.conversations_assessment_idx;
+drop index if exists public.conversations_assignment_idx;
+drop index if exists public.criterion_results_criterion_idx;
+drop index if exists public.detection_submission_idx;
+drop index if exists public.detection_document_idx;
+drop index if exists public.evidence_items_segment_idx;
+drop index if exists public.evidence_items_result_idx;
+drop index if exists public.submissions_assignment_idx;
+drop index if exists public.submissions_student_idx;
+drop index if exists public.submissions_document_idx;
+drop index if exists public.teaching_materials_assignment_idx;
+drop index if exists public.teaching_materials_criterion_idx;
+
+create index assessment_criteria_assignment_fk_idx on public.assessment_criteria (assignment_id, owner_id);
+create index assessment_criteria_source_fk_idx     on public.assessment_criteria (source_document_id, owner_id);
+create index assessment_events_assessment_fk_idx   on public.assessment_events (assessment_id, owner_id);
+create index assessment_events_result_fk_idx       on public.assessment_events (criterion_result_id, owner_id);
+create index assessments_submission_fk_idx         on public.assessments (submission_id, owner_id);
+create index assignments_brief_fk_idx              on public.assignments (brief_document_id, owner_id);
+create index assignments_subject_idx               on public.assignments (subject_id);
+create index conversations_assessment_fk_idx       on public.conversations (assessment_id, owner_id);
+create index conversations_assignment_fk_idx       on public.conversations (assignment_id, owner_id);
+create index criterion_results_assessment_fk_idx   on public.criterion_results (assessment_id, owner_id);
+create index criterion_results_criterion_fk_idx    on public.criterion_results (criterion_id, owner_id);
+create index detection_document_fk_idx             on public.detection_analyses (document_id, owner_id);
+create index detection_submission_fk_idx           on public.detection_analyses (submission_id, owner_id);
+create index document_chunks_doc_fk_idx            on public.document_chunks (document_id, owner_id);
+create index document_segments_doc_fk_idx          on public.document_segments (document_id, owner_id);
+create index evidence_items_result_fk_idx          on public.evidence_items (criterion_result_id, owner_id);
+create index evidence_items_segment_fk_idx         on public.evidence_items (segment_id, owner_id);
+create index messages_conversation_fk_idx          on public.messages (conversation_id, owner_id);
+create index submissions_assignment_fk_idx         on public.submissions (assignment_id, owner_id);
+create index submissions_document_fk_idx           on public.submissions (document_id, owner_id);
+create index submissions_student_fk_idx            on public.submissions (student_id, owner_id);
+create index teaching_materials_assignment_fk_idx  on public.teaching_materials (assignment_id, owner_id);
+create index teaching_materials_criterion_fk_idx   on public.teaching_materials (criterion_id, owner_id);

@@ -1,0 +1,42 @@
+# Render Blueprint for BTEC AI (single Node web service: API + built SPA).
+# Secrets (GEMINI_API_KEY, GPTZERO_API_KEY) are declared with sync:false so they are
+# entered in the Render dashboard and never committed.
+services:
+  - type: web
+    name: btec-ai
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=384
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
+      - key: ACCESS_ALLOWLIST
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_MODEL_LIGHT
+        sync: false
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: DETECTION_PROVIDER
+        value: gptzero
+      - key: GPTZERO_API_KEY
+        sync: false
