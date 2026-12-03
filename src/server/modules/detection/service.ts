@@ -10,6 +10,7 @@ import { detectLanguage, wordCount } from '../../documents/text.js';
 import { loadSegments } from '../../retrieval/search.js';
 import { GptZeroProvider } from './providers/gptzero.js';
 import { AidetProvider } from './providers/aidet.js';
+import { SaplingProvider } from './providers/sapling.js';
 import { DetectionProviderError, type DetectionProvider, type NormalizedDetection } from './types.js';
 
 export const MIN_WORDS = 40;
@@ -17,9 +18,13 @@ export const RELIABLE_WORDS = 150;
 
 let provider: DetectionProvider | null = null;
 export function getDetectionProvider(): DetectionProvider {
-  provider ??= config.DETECTION_PROVIDER === 'aidet'
-    ? new AidetProvider(config.AIDET_URL)
-    : new GptZeroProvider(config.GPTZERO_API_KEY, config.GPTZERO_API_BASE, config.GPTZERO_MODEL_VERSION);
+  if (!provider) {
+    switch (config.DETECTION_PROVIDER) {
+      case 'aidet': provider = new AidetProvider(config.AIDET_URL); break;
+      case 'sapling': provider = new SaplingProvider(config.SAPLING_API_KEY, config.SAPLING_API_BASE, config.SAPLING_MODEL_VERSION); break;
+      default: provider = new GptZeroProvider(config.GPTZERO_API_KEY, config.GPTZERO_API_BASE, config.GPTZERO_MODEL_VERSION);
+    }
+  }
   return provider;
 }
 
@@ -58,7 +63,7 @@ function validateInput(input: DetectionInput, p: DetectionProvider) {
     const ok = language && (p.supportedLanguages as string[]).includes(language === 'mixed' ? 'en' : language);
     if (!ok) throw new AppError(400, 'language_unsupported', `${p.label} supports: ${(p.supportedLanguages as string[]).join(', ')}.`);
   } else if (language && language !== 'en') {
-    warnings.push('non_english_multilingual_model');
+    warnings.push(p.lowerRecallLanguages?.includes(language) ? 'provider_lower_recall_language' : 'non_english_multilingual_model');
   }
   if (language === 'mixed') warnings.push('mixed_language_text');
   warnings.push('detector_not_proof');
@@ -83,11 +88,12 @@ function toAppError(err: unknown): AppError {
 }
 
 /** Executes detection for an existing record (status transitions + raw/normalized storage). */
-async function execute(db: Db, id: string, text: string) {
+async function execute(db: Db, rec: { id: string; text: string; language: string | null; warnings: string[] }) {
+  const { id } = rec;
   const p = getDetectionProvider();
   await db.from('detection_analyses').update({ status: 'running' }).eq('id', id);
   try {
-    const { raw, normalized, model } = await p.detect(text);
+    const { raw, normalized, model } = await p.detect(rec.text, { language: rec.language === 'ar' || rec.language === 'en' ? rec.language : null });
     const { error } = await db.from('detection_analyses').update({
       status: 'completed',
       classification: normalized.classification,
@@ -98,6 +104,7 @@ async function execute(db: Db, id: string, text: string) {
       provider_model: model,
       result: normalized,
       raw_response: raw,
+      warnings: [...new Set([...rec.warnings, ...(normalized.providerWarnings ?? [])])],
       completed_at: new Date().toISOString(),
     }).eq('id', id);
     if (error) throw fromDbError(error, 'save detection');
@@ -129,7 +136,7 @@ async function createRecord(auth: { db: Db; userId: string }, input: DetectionIn
     warnings: v.warnings,
   }).select('id').single();
   if (error || !data) throw fromDbError(error, 'create detection');
-  return { id: data.id as string, text: v.text };
+  return { id: data.id as string, text: v.text, language: v.language, warnings: v.warnings };
 }
 
 /** HTTP path: runs as a background job so the UI can show progress. */
@@ -139,7 +146,7 @@ export async function startDetection(auth: AuthContext, input: DetectionInput) {
     db: auth.db, userId: auth.userId, tokenExpiresAt: auth.expiresAt, kind: 'detection', targetId: rec.id,
     run: async (ctx) => {
       await ctx.progress('detecting', 30);
-      const n = await execute(ctx.db, rec.id, rec.text);
+      const n = await execute(ctx.db, rec);
       return { classification: n.classification };
     },
   });
@@ -149,7 +156,7 @@ export async function startDetection(auth: AuthContext, input: DetectionInput) {
 /** Agent tool path: synchronous, returns a compact structured summary. */
 export async function runDetectionForAgent(db: Db, userId: string, input: DetectionInput) {
   const rec = await createRecord({ db, userId }, input);
-  const normalized = await execute(db, rec.id, rec.text);
+  const normalized = await execute(db, rec);
   return { detectionId: rec.id, ...summarizeForAgent(normalized) };
 }
 
@@ -162,12 +169,20 @@ export async function submissionText(db: Db, submissionId: string) {
   return { title: doc.title, documentId: sub.document_id, text: segments.filter((s) => s.kind !== 'image').map((s) => s.text).join('\n\n') };
 }
 
+const SCORE_MEANING: Record<NormalizedDetection['scoreSemantics'], string> = {
+  class_probability: 'scores.ai / scores.human / scores.mixed are the provider\'s class probabilities for the whole document.',
+  share_of_words: 'scores are shares of words the provider labelled AI (ai), uncertain (mixed) and human (human).',
+  ai_score: 'scores.ai is the provider\'s document-level AI score from 0 (human-like) to 1 (AI-like) with a 0.5 threshold; it is NOT a percentage of the text. aiShareOfText is the provider-reported share of the text in sentences scored 0.5 or above. Human and mixed scores are not reported by this provider.',
+};
+
 /** Compact, guard-railed view of a detection for the AI agents. */
 export function summarizeForAgent(n: NormalizedDetection) {
   return {
     classification: n.classification,
     scores: n.scores,
     scoreSemantics: n.scoreSemantics,
+    scoreMeaning: SCORE_MEANING[n.scoreSemantics],
+    aiShareOfText: n.aiShare ?? null,
     confidence: n.confidence,
     providerMessage: n.providerMessage,
     highlightedSentences: n.sentences.filter((s) => s.highlighted).slice(0, 12).map((s) => ({ index: s.index, text: s.text.slice(0, 300), aiProbability: s.aiProbability })),
@@ -199,7 +214,8 @@ export async function explainDetection(auth: AuthContext, id: string, languagePr
     language,
     task: `Explain an AI-content detector's result to a teacher.
 - Use ONLY the provided detector output. Do not compute new percentages, do not re-classify, do not add evidence.
-- Report numbers exactly as given and say whether they are probabilities or shares of words.
+- Report numbers exactly as given and explain what they measure using scoreMeaning (probabilities, shares of words,
+  or a document AI score plus the share of text in AI-scored sentences). Never turn a score into "X% written by AI".
 - Detector results are probabilistic signals, NOT proof that a student used AI. Never accuse the student or imply misconduct.
 - Mention relevant limitations (text length, language — detectors are less validated on Arabic, formulaic academic writing,
   non-native writers, translated or template text, edited text).

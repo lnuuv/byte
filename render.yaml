@@ -1,5 +1,5 @@
 # Render Blueprint for BTEC AI (single Node web service: API + built SPA).
-# Secrets (GEMINI_API_KEY, GPTZERO_API_KEY) are declared with sync:false so they are
+# Secrets (GEMINI_API_KEY, SAPLING_API_KEY, GPTZERO_API_KEY) are declared with sync:false so they are
 # entered in the Render dashboard and never committed.
 services:
   - type: web
@@ -37,6 +37,8 @@ services:
       - key: GEMINI_EMBEDDING_MODEL
         value: gemini-embedding-001
       - key: DETECTION_PROVIDER
-        value: gptzero
+        value: sapling
+      - key: SAPLING_API_KEY
+        sync: false
       - key: GPTZERO_API_KEY
         sync: false

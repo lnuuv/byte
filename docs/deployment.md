@@ -11,7 +11,10 @@
    * `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (publishable key, never the secret key)
    * `GEMINI_API_KEY` (secret), `GEMINI_MODEL` (e.g. a current Gemini Pro or Flash model; the
      startup log verifies it and lists available models if it is wrong), optional `GEMINI_MODEL_LIGHT`
-   * `GPTZERO_API_KEY` (secret, optional — detection reports "not configured" without it)
+   * Detection (optional — detection reports "not configured" without a key):
+     `DETECTION_PROVIDER=sapling` + `SAPLING_API_KEY` (secret; free tier available), or
+     `DETECTION_PROVIDER=gptzero` + `GPTZERO_API_KEY` (secret). The value must be exactly one of
+     `gptzero`, `sapling`, `aidet` — any other value stops the server at startup.
    * `ACCESS_ALLOWLIST` — your email (and colleagues'), so strangers cannot use your AI credits
    * `APP_ORIGIN` — the public URL
    * `NODE_ENV=production`, `NODE_OPTIONS=--max-old-space-size=384`

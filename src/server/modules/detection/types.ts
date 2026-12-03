@@ -31,7 +31,15 @@ export interface NormalizedParagraph {
 export interface NormalizedDetection {
   classification: DetectionClass;
   scores: { ai: number | null; human: number | null; mixed: number | null };
-  scoreSemantics: 'class_probability' | 'share_of_words';
+  /**
+   * class_probability: ai/human/mixed are class probabilities (GPTZero).
+   * share_of_words: ai/mixed(uncertain)/human are shares of words (self-hosted detector).
+   * ai_score: only `ai` is set — a document-level AI score (Sapling); `aiShare` carries the
+   * provider-reported share of the text in sentences scored as AI.
+   */
+  scoreSemantics: 'class_probability' | 'share_of_words' | 'ai_score';
+  /** Share (0–1) of the text in sentences the provider scored as AI, when the provider reports it. */
+  aiShare?: number | null;
   confidence: string | null;
   providerMessage: string | null;
   providerVersion: string | null;
@@ -39,15 +47,25 @@ export interface NormalizedDetection {
   paragraphs: NormalizedParagraph[];
   sentences: NormalizedSentence[];
   derivedFields: string[];
+  /** Caveat codes reported by the provider for this result (e.g. low-confidence reasons). */
+  providerWarnings?: string[];
+}
+
+export interface DetectOptions {
+  /** Language detected by the platform ('ar' | 'en'), passed to providers that accept a hint. */
+  language?: string | null;
+  signal?: AbortSignal;
 }
 
 export interface DetectionProvider {
-  readonly id: 'gptzero' | 'aidet';
+  readonly id: 'gptzero' | 'aidet' | 'sapling';
   readonly label: string;
   readonly supportedLanguages: 'all_auto' | string[];
+  /** Languages for which the provider itself documents lower recall (more AI text missed). */
+  readonly lowerRecallLanguages?: string[];
   readonly maxChars: number;
   configured(): boolean;
-  detect(text: string, signal?: AbortSignal): Promise<{ raw: unknown; normalized: NormalizedDetection; model: string | null }>;
+  detect(text: string, opts?: DetectOptions): Promise<{ raw: unknown; normalized: NormalizedDetection; model: string | null }>;
 }
 
 export class DetectionProviderError extends Error {

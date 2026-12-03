@@ -1,4 +1,4 @@
-import { DetectionProviderError, type DetectionClass, type DetectionProvider, type NormalizedDetection } from '../types.js';
+import { DetectionProviderError, type DetectionClass, type DetectionProvider, type DetectOptions, type NormalizedDetection } from '../types.js';
 
 /**
  * GPTZero adapter — POST {base}/v2/predict/text with the key in `x-api-key`
@@ -81,7 +81,7 @@ export class GptZeroProvider implements DetectionProvider {
     return Boolean(this.apiKey);
   }
 
-  async detect(text: string, signal?: AbortSignal) {
+  async detect(text: string, opts?: DetectOptions) {
     if (!this.apiKey) throw new DetectionProviderError('not_configured', 'GPTZERO_API_KEY is not set on the server.');
     let res: Response;
     try {
@@ -89,7 +89,7 @@ export class GptZeroProvider implements DetectionProvider {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': this.apiKey },
         body: JSON.stringify({ document: text, ...(this.modelVersion ? { modelVersion: this.modelVersion } : {}) }),
-        signal: signal ?? AbortSignal.timeout(120_000),
+        signal: opts?.signal ?? AbortSignal.timeout(120_000),
       });
     } catch (err) {
       throw new DetectionProviderError('unavailable', `Could not reach GPTZero: ${(err as Error).message}`);

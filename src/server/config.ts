@@ -28,11 +28,17 @@ const EnvSchema = z.object({
   EMBEDDING_PROVIDER: z.enum(['gemini']).default('gemini'),
   GEMINI_EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
 
-  DETECTION_PROVIDER: z.enum(['gptzero', 'aidet']).default('gptzero'),
+  DETECTION_PROVIDER: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() || undefined : v),
+    z.enum(['gptzero', 'aidet', 'sapling']).default('gptzero'),
+  ),
   GPTZERO_API_KEY: optional,
   GPTZERO_MODEL_VERSION: optional,
   GPTZERO_API_BASE: z.string().url().default('https://api.gptzero.me'),
   AIDET_URL: optional,
+  SAPLING_API_KEY: optional,
+  SAPLING_MODEL_VERSION: optional,
+  SAPLING_API_BASE: z.string().url().default('https://api.sapling.ai'),
 
   MAX_UPLOAD_MB: z.coerce.number().positive().max(50).default(40),
   JOB_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),

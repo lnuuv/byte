@@ -12,7 +12,8 @@ import { classTone } from './DetectorPage';
 interface Normalized {
   classification: string;
   scores: { ai: number | null; human: number | null; mixed: number | null };
-  scoreSemantics: 'class_probability' | 'share_of_words';
+  scoreSemantics: 'class_probability' | 'share_of_words' | 'ai_score';
+  aiShare?: number | null;
   confidence: string | null;
   providerMessage: string | null;
   providerVersion: string | null;
@@ -101,11 +102,18 @@ export default function DetectionPage() {
               {n.providerMessage ? <p className="mt-3 leading-relaxed">{n.providerMessage}</p> : null}
               {n.subclass?.message ? <p className="mt-1 text-sm text-muted">{n.subclass.message}</p> : null}
               {n.confidence ? <p className="mt-3 text-sm text-muted">{t('det.confidence', { level: n.confidence })}</p> : null}
-              <div className="mt-5 flex flex-col gap-3">
-                <ScoreBar label={t('det.score.ai')} value={n.scores.ai} tone="bg-danger" />
-                <ScoreBar label={semantic ? t('det.score.uncertain') : t('det.score.mixed')} value={n.scores.mixed} tone="bg-warning" />
-                <ScoreBar label={t('det.score.human')} value={n.scores.human} tone="bg-success" />
-              </div>
+              {n.scoreSemantics === 'ai_score' ? (
+                <div className="mt-5 flex flex-col gap-3">
+                  <ScoreBar label={t('det.score.aiDocument')} value={n.scores.ai} tone="bg-danger" />
+                  <ScoreBar label={t('det.score.aiShare')} value={n.aiShare ?? null} tone="bg-warning" />
+                </div>
+              ) : (
+                <div className="mt-5 flex flex-col gap-3">
+                  <ScoreBar label={t('det.score.ai')} value={n.scores.ai} tone="bg-danger" />
+                  <ScoreBar label={semantic ? t('det.score.uncertain') : t('det.score.mixed')} value={n.scores.mixed} tone="bg-warning" />
+                  <ScoreBar label={t('det.score.human')} value={n.scores.human} tone="bg-success" />
+                </div>
+              )}
               <p className="mt-3 text-xs text-subtle">{t(`det.semantics.${n.scoreSemantics}` as MessageKey)}</p>
             </Card>
             <Card className="p-5">
@@ -171,7 +179,7 @@ export default function DetectionPage() {
                     ))}
                   </tbody>
                 </table>
-                {n.derivedFields.length ? <p className="mt-2 text-xs text-subtle">{t('det.meanProb')}</p> : null}
+                {n.derivedFields.length ? <p className="mt-2 text-xs text-subtle">{n.derivedFields.includes('paragraphs') ? t('det.derivedParagraphs') : t('det.meanProb')}</p> : null}
               </div>
             )}
           </Card>

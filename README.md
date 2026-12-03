@@ -19,7 +19,7 @@ always keeps the final decision.
 | **Smart assessment** | Each criterion is evaluated independently against the full report (or retrieved passages for very long reports). Results: *Achieved / Not achieved / Needs teacher review*, with requirement breakdown, quoted evidence (verified or flagged), missing elements and suggested action. An "achieved" verdict without a verified quote is automatically downgraded to *needs review*. Teacher overrides, comments, approval (locked in the database) and reopening are all audited. Printable assessment record. |
 | **Assessment discussion agent** | Chat about one assessment. The agent re-reads the page/paragraph the teacher points to, searches the report, consults the knowledge base, and revises a decision only with verified evidence — recording every revision or re-check in the history. |
 | **AI teaching assistant** | General academic assistant with knowledge-base retrieval and citations, rich mind-map and quiz rendering. Deliberately separate: it cannot see student reports. |
-| **AI content detector** | Independent detection service (GPTZero adapter; self-hosted detector adapter), sentence- and paragraph-level results, raw provider response stored for audit, history, export, and an optional explanation by the AI that only reads stored results. Never presented as proof. |
+| **AI content detector** | Independent detection service (Sapling and GPTZero adapters; self-hosted detector adapter), sentence- and paragraph-level results, raw provider response stored for audit, history, export, and an optional explanation by the AI that only reads stored results. Never presented as proof. |
 | **Reports & history** | Every AI/teacher decision change with rationale, generated materials, detections, AI usage per feature. |
 
 The interface is Arabic (RTL) by default with an English toggle, light/dark themes, responsive
@@ -106,7 +106,8 @@ Only the Supabase URL and **publishable** key reach the browser (`/api/public-co
 | `AI_PROVIDER` | `gemini` (default) or `claude` (adapter not implemented yet — reports as unavailable) |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MODEL_LIGHT` | Gemini credentials and models (verified at startup; see logs) |
 | `GEMINI_EMBEDDING_MODEL` | Embedding model (768-dim vectors) |
-| `DETECTION_PROVIDER` | `gptzero` (default) or `aidet` |
+| `DETECTION_PROVIDER` | `gptzero` (default), `sapling` or `aidet` |
+| `SAPLING_API_KEY`, `SAPLING_MODEL_VERSION` | Sapling detection (free tier: 50,000 characters/day) |
 | `GPTZERO_API_KEY`, `GPTZERO_MODEL_VERSION` | GPTZero detection |
 | `AIDET_URL` | Self-hosted ai-text-detector service (English only) |
 
@@ -123,8 +124,9 @@ required manual steps (secrets, Supabase Auth URLs, access allowlist).
   page count; otherwise locations use paragraph numbers (never guessed pages).
 * Images inside reports are counted and located but not analysed by the AI; criteria that depend on
   visual/practical evidence are routed to *needs teacher review*.
-* AI-content detection accuracy on Arabic is not documented by the provider; results are always
-  presented as probabilistic signals with limitations.
+* AI-content detection on Arabic is weaker: GPTZero does not document its Arabic accuracy, and
+  Sapling documents lower recall for Arabic. Results are always presented as probabilistic signals
+  with limitations, never as proof.
 * Background jobs run inside the web process: a restart interrupts running jobs (they are reported
   as interrupted and can be restarted).
 * The Claude adapter is intentionally not implemented yet (see `docs/ai-providers.md`).

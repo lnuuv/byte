@@ -1,4 +1,4 @@
-import { DetectionProviderError, type DetectionClass, type DetectionProvider, type NormalizedDetection } from '../types.js';
+import { DetectionProviderError, type DetectionClass, type DetectionProvider, type DetectOptions, type NormalizedDetection } from '../types.js';
 
 /**
  * Self-hosted "ai-text-detector" adapter (DeBERTa ensemble; English academic text only).
@@ -53,7 +53,7 @@ export class AidetProvider implements DetectionProvider {
     return Boolean(this.url);
   }
 
-  async detect(text: string, signal?: AbortSignal) {
+  async detect(text: string, opts?: DetectOptions) {
     if (!this.url) throw new DetectionProviderError('not_configured', 'AIDET_URL is not set on the server.');
     let res: Response;
     try {
@@ -61,7 +61,7 @@ export class AidetProvider implements DetectionProvider {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ text, min_words: 40 }),
-        signal: signal ?? AbortSignal.timeout(180_000),
+        signal: opts?.signal ?? AbortSignal.timeout(180_000),
       });
     } catch (err) {
       throw new DetectionProviderError('unavailable', `Could not reach the self-hosted detector: ${(err as Error).message}`);
